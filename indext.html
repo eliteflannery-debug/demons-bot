@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0d0218">
+<title>Демонята 👹</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #2a0a3a, #0d0218);
+    color: #fff;
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px 24px;
+    min-height: 100vh;
+  }
+  .top {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-shrink: 0;
+  }
+  .coins {
+    font-size: 36px;
+    font-weight: 800;
+    color: #ffcc4d;
+    text-shadow: 0 0 20px rgba(255, 204, 77, 0.5);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .per-click {
+    font-size: 13px;
+    color: #b78dd6;
+    margin-top: 6px;
+  }
+  .coin-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    position: relative;
+    min-height: 240px;
+  }
+  .demon {
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ff5b8a, #7a0d3d);
+    box-shadow: 0 0 60px #ff2e6b, inset 0 -10px 30px rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 120px;
+    cursor: pointer;
+    transition: transform 0.08s;
+    border: 4px solid rgba(255, 255, 255, 0.15);
+    will-change: transform;
+    touch-action: manipulation;
+  }
+  .demon:active {
+    transform: scale(0.93);
+  }
+  .float {
+    position: absolute;
+    font-size: 26px;
+    font-weight: 800;
+    color: #ffcc4d;
+    pointer-events: none;
+    animation: floatUp 0.8s ease-out forwards;
+    text-shadow: 0 0 10px rgba(255, 204, 77, 0.8);
+    white-space: nowrap;
+  }
+  @keyframes floatUp {
+    0%   { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-90px) scale(1.3); }
+  }
+  .stats {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+    flex-shrink: 0;
+  }
+  .stat {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+    font-size: 12px;
+    color: #b78dd6;
+  }
+  .stat b {
+    display: block;
+    font-size: 16px;
+    color: #fff;
+    margin-top: 4px;
+  }
+  .bonus-btn {
+    width: 100%;
+    padding: 16px;
+    border-radius: 16px;
+    border: none;
+    font-size: 17px;
+    font-weight: 700;
+    margin-top: 12px;
+    cursor: pointer;
+    background: linear-gradient(135deg, #8a2be2, #ff2e6b);
+    color: #fff;
+    box-shadow: 0 6px 20px rgba(255, 46, 107, 0.4);
+    transition: opacity 0.2s, transform 0.08s;
+    flex-shrink: 0;
+    touch-action: manipulation;
+  }
+  .bonus-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .bonus-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.9);
+    padding: 14px 22px;
+    border-radius: 12px;
+    font-size: 14px;
+    max-width: 90%;
+    text-align: center;
+    z-index: 100;
+    border: 1px solid rgba(255, 204, 77, 0.4);
+    animation: toastIn 0.3s;
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translate(-50%, -20px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+  }
+</style>
+</head>
+<body>
+
+  <div class="top">
+    <div>
+      <div class="coins" id="coins">0</div>
+      <div class="per-click" id="perClick">+1 Демпель / клик</div>
+    </div>
+  </div>
+
+  <div class="coin-area" id="coinArea">
+    <div class="demon" id="demon">👹</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">Автокликер<b id="autoStat">—</b></div>
+    <div class="stat">Оффлайн<b id="offlineStat">0/с</b></div>
+  </div>
+
+  <button class="bonus-btn" id="bonusBtn" disabled>🎁 Бонус через ...</button>
+
+<script>
+(function () {
+  "use strict";
+
+  const tg = window.Telegram.WebApp;
+  tg.ready();
+  tg.expand();
+
+  const initData = tg.initData;
+  if (!initData) {
+    document.body.innerHTML =
+      "<div style='padding:40px;text-align:center;font-size:16px'>" +
+      "Открой игру через кнопку в Telegram-боте 🙏</div>";
+    return;
+  }
+
+  // ============ СОСТОЯНИЕ ============
+  const state = {
+    coins: 0,
+    per_click: 1,
+    offline_rate: 0,
+    autoclick_active: false,
+    autoclick_left: 0,
+    bonus_ready: false,
+    bonus_in: 0,
+  };
+
+  let clickCooldown = 0;
+  let bonusBusy = false;
+  let requestInFlight = false;
+  let acTick = null;
+
+  // ============ API ============
+  async function api(path, body = {}) {
+    const res = await fetch(path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Init-Data": initData,
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      const e = new Error(err.error || "Ошибка");
+      e.status = res.status;
+      throw e;
+    }
+    return res.json();
+  }
+
+  // ============ UI ============
+  function fmt(n) {
+    n = Math.floor(n);
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(2) + "K";
+    return n.toString();
+  }
+
+  function updateUI() {
+    document.getElementById("coins").textContent = fmt(state.coins);
+    document.getElementById("perClick").textContent =
+      "+" + state.per_click + " Демпель / клик";
+    document.getElementById("offlineStat").textContent =
+      (state.offline_rate || 0).toFixed(1) + "/с";
+
+    const autoStat = document.getElementById("autoStat");
+    if (state.autoclick_active && state.autoclick_left > 0) {
+      const m = Math.floor(state.autoclick_left / 60);
+      const s = state.autoclick_left % 60;
+      autoStat.textContent = m + ":" + String(s).padStart(2, "0");
+    } else {
+      autoStat.textContent = "—";
+    }
+
+    const btn = document.getElementById("bonusBtn");
+    if (bonusBusy) {
+      btn.disabled = true;
+      btn.textContent = "⏳ Открываем...";
+    } else if (state.bonus_ready) {
+      btn.disabled = false;
+      btn.textContent = "🎁 Открыть бонус!";
+    } else {
+      btn.disabled = true;
+      const m = Math.floor(state.bonus_in / 60);
+      const s = state.bonus_in % 60;
+      btn.textContent = "🎁 Бонус через " + m + ":" + String(s).padStart(2, "0");
+    }
+  }
+
+  function showToast(text) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 3000);
+  }
+
+  function floatNumber(text, x, y) {
+    const el = document.createElement("div");
+    el.className = "float";
+    el.textContent = text;
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+    document.getElementById("coinArea").appendChild(el);
+    setTimeout(function () { el.remove(); }, 800);
+  }
+
+  // ============ ДЕЙСТВИЯ ============
+  async function loadState() {
+    try {
+      const fresh = await api("/api/state");
+      Object.assign(state, fresh);
+      updateUI();
+    } catch (e) {
+      if (e.status === 401) {
+        showToast("Авторизация недействительна. Переоткрой игру.");
+      } else {
+        showToast("Ошибка загрузки");
+      }
+    }
+  }
+
+  const demon = document.getElementById("demon");
+  demon.addEventListener("pointerdown", async function () {
+    const now = Date.now();
+    if (now - clickCooldown < 100) return;
+    clickCooldown = now;
+
+    const rect = demon.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2 + (Math.random() * 60 - 30);
+    const cy = rect.top + rect.height / 2 - 10;
+    floatNumber("+" + state.per_click, cx, cy);
+
+    try {
+      const r = await api("/api/click");
+      state.coins = r.coins;
+      state.per_click = r.per_click;
+      updateUI();
+    } catch (e) {
+      // 429 или сеть — молча
+    }
+  });
+
+  // ============ БОНУС ============
+  document.getElementById("bonusBtn").addEventListener("click", async function () {
+    if (!state.bonus_ready || bonusBusy) return;
+    bonusBusy = true;
+    updateUI();
+    try {
+      const r = await api("/api/bonus");
+      state.coins = r.coins;
+      showToast(r.bonus.text);
+      await loadState();
+      if (r.bonus.type === "autoclick") {
+        startAutoclickVisual();
+      }
+    } catch (e) {
+      if (e.status === 400) {
+        await loadState();
+      } else {
+        showToast(e.message || "Ошибка");
+      }
+    } finally {
+      bonusBusy = false;
+      updateUI();
+    }
+  });
+
+  // ============ ВИЗУАЛЬНЫЙ ТИКЕР АВТОКЛИКЕРА ============
+  function startAutoclickVisual() {
+    if (acTick) return;
+    acTick = setInterval(function () {
+      if (!state.autoclick_active || state.autoclick_left <= 0) {
+        clearInterval(acTick);
+        acTick = null;
+        return;
+      }
+      state.autoclick_left -= 1;
+      if (Math.random() < 0.35) {
+        const rect = demon.getBoundingClientRect();
+        floatNumber(
+          "+" + state.per_click,
+          rect.left + rect.width / 2 + (Math.random() * 60 - 30),
+          rect.top + rect.height / 2 - 10
+        );
+      }
+      updateUI();
+    }, 1000);
+  }
+
+  // ============ СИНХРОНИЗАЦИЯ ============
+  async function sync() {
+    if (requestInFlight) return;
+    requestInFlight = true;
+    try {
+      const fresh = await api("/api/state");
+      const wasActive = state.autoclick_active;
+      Object.assign(state, fresh);
+      if (fresh.autoclick_active && !acTick) startAutoclickVisual();
+      if (!fresh.autoclick_active && wasActive) {
+        showToast("⏰ Автокликер закончился");
+      }
+      updateUI();
+    } catch (e) {
+      // тихо
+    } finally {
+      requestInFlight = false;
+    }
+  }
+
+  // ============ СТАРТ ============
+  loadState().then(function () {
+    if (state.autoclick_active) startAutoclickVisual();
+    setInterval(sync, 15000);
+  });
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) sync();
+  });
+})();
+</script>
+
+</body>
+</html>
